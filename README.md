@@ -6,3 +6,6 @@ The prompt generates a Vietnamese property analysis report covering four key are
 Run quickPropertyAnalysis.prompt.md to analyze a single property and generate the input.txt file.
 
 Then run buildRawDataExtractBuild.prompt.md to process all properties listed in input.txt and generate a consolidated table report.
+
+<img width="1699" height="268" alt="image" src="https://github.com/user-attachments/assets/5bd7e8db-2344-4ba8-a94c-f19765c8c880" />
+
