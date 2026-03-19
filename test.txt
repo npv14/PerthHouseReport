@@ -1,0 +1,480 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+
+const CONFIG = {
+  dataSources: {
+    jsonPath: path.join(ROOT, 'output', 'perth_links_extract.json'),
+    csvPath: path.join(ROOT, 'output', 'perth_links_extract.csv'),
+    textPath: path.join(ROOT, 'PerthHouses.txt'),
+    screenshotDir: path.join(ROOT, 'output', 'screenshots')
+  },
+  recordDelimiter: 'END;',
+  targetLanguage: 'vi',
+  outputPath: path.join(ROOT, 'PerthHouses_Report_vi.html'),
+  columns: [
+    'Id',
+    'url',
+    'type',
+    'address',
+    'suburb',
+    'distance toCBD',
+    'distance',
+    'price',
+    'bedrooms',
+    'bathrooms',
+    'parking',
+    'landSize',
+    'near train',
+    'rent potental',
+    'rent estimate',
+    'crime',
+    'advantage',
+    'disadvantage',
+    'spectial',
+    'DecisionAndWhy'
+  ]
+};
+
+const HEADER_LABELS = {
+  vi: {
+    Id: 'Id',
+    url: 'Liên kết',
+    type: 'Loại',
+    address: 'Địa chỉ',
+    suburb: 'Khu vực',
+    'distance toCBD': 'Khoảng cách đến CBD',
+    distance: 'Khoảng cách ga/điểm chính',
+    price: 'Giá',
+    bedrooms: 'Phòng ngủ',
+    bathrooms: 'Phòng tắm',
+    parking: 'Đậu xe',
+    landSize: 'Diện tích đất',
+    'near train': 'Gần tàu',
+    'rent potental': 'Tiềm năng cho thuê',
+    'rent estimate': 'Ước tính tiền thuê',
+    crime: 'Tội phạm/An ninh',
+    advantage: 'Ưu điểm',
+    disadvantage: 'Nhược điểm',
+    spectial: 'Ghi chú đặc biệt',
+    DecisionAndWhy: 'Quyết định & Lý do'
+  },
+  en: {}
+};
+
+const FALLBACK = CONFIG.targetLanguage === 'vi' ? 'Chưa rõ' : 'Unknown';
+
+function read(filePath) {
+  return fs.readFileSync(filePath, 'utf8');
+}
+
+function escapeHtml(value = '') {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeUrl(u) {
+  if (!u) return '';
+  return String(u)
+    .trim()
+    .replace(/[)\]>,.;!?]+$/g, '')
+    .replace(/\?.*$/g, '')
+    .replace(/\/+$/g, '')
+    .toLowerCase();
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    const next = text[index + 1];
+
+    if (char === '"') {
+      if (inQuotes && next === '"') {
+        current += '"';
+        index++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      row.push(current);
+      current = '';
+    } else if ((char === '\n' || char === '\r') && !inQuotes) {
+      if (char === '\r' && next === '\n') index++;
+      row.push(current);
+      if (row.some((cell) => cell.length > 0)) rows.push(row);
+      row = [];
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+
+  if (current.length || row.length) {
+    row.push(current);
+    rows.push(row);
+  }
+
+  const headers = (rows[0] || []).map((header) => String(header || '').trim());
+  return rows.slice(1).map((cols) => {
+    const record = {};
+    headers.forEach((header, idx) => {
+      record[header] = cols[idx] ?? '';
+    });
+    return record;
+  });
+}
+
+function extractBlocks(text) {
+  const chunks = String(text)
+    .split(CONFIG.recordDelimiter)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean);
+
+  return chunks.map((chunk) => {
+    const url = firstMatch(chunk, /(https?:\/\/[^\s\]\)]+)/i);
+    return { url: normalizeUrl(url), text: chunk };
+  });
+}
+
+function pick(...values) {
+  for (const value of values) {
+    if (value === undefined || value === null) continue;
+    if (String(value).trim() !== '') return String(value).trim();
+  }
+  return null;
+}
+
+function firstMatch(text, regex) {
+  if (!text) return null;
+  const match = String(text).match(regex);
+  if (!match) return null;
+  return (match[1] ?? '').trim() || null;
+}
+
+function collectLines(text, regex, max = 3) {
+  if (!text) return null;
+  const lines = String(text)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => regex.test(line))
+    .slice(0, max);
+  return lines.length ? lines.join(' ; ') : null;
+}
+
+function normalizeNumeric(v, min, max) {
+  if (v === undefined || v === null) return null;
+  const clean = String(v).replace(/[^\d.\-]/g, '');
+  if (!clean) return null;
+  const n = Number(clean);
+  if (!Number.isFinite(n)) return null;
+  if (n < min || n > max) return null;
+  return String(Math.round(n));
+}
+
+function extractAddressFromTitle(title = '') {
+  const candidate = firstMatch(title, /^([^,]+(?:,\s*[^,]+){1,3})/i);
+  return candidate ? candidate.trim() : null;
+}
+
+function findScreenshotRelativePath(record = {}) {
+  const fromSpecial = pick(record.spectial, record.special, record.Screenshot, record.screenshot);
+  if (!fromSpecial) return null;
+  const found = String(fromSpecial).match(/(output[\\/][^\s;]+\.png)/i);
+  if (!found) return null;
+  return found[1].replace(/[\\]/g, '/');
+}
+
+function ensureCell(value) {
+  return pick(value, FALLBACK);
+}
+
+const jsonRaw = JSON.parse(read(CONFIG.dataSources.jsonPath));
+const jsonRecords = Array.isArray(jsonRaw)
+  ? jsonRaw
+  : Array.isArray(jsonRaw?.items)
+    ? jsonRaw.items
+    : Array.isArray(jsonRaw?.data)
+      ? jsonRaw.data
+      : [];
+
+const csvRecords = parseCsv(read(CONFIG.dataSources.csvPath));
+const textBlocks = extractBlocks(read(CONFIG.dataSources.textPath));
+
+const jsonByUrl = new Map();
+const csvByUrl = new Map();
+const blockByUrl = new Map();
+const blockByAddress = new Map();
+
+for (const record of jsonRecords) {
+  const key = normalizeUrl(record.url);
+  if (key && !jsonByUrl.has(key)) jsonByUrl.set(key, record);
+}
+
+for (const record of csvRecords) {
+  const key = normalizeUrl(record.url);
+  if (key && !csvByUrl.has(key)) csvByUrl.set(key, record);
+}
+
+for (const block of textBlocks) {
+  if (block.url && !blockByUrl.has(block.url)) {
+    blockByUrl.set(block.url, block.text);
+  }
+  const blockAddress = pick(
+    firstMatch(block.text, /\*([0-9A-Za-z/\s\-.]+,\s*[A-Za-z ]+\s+WA\s+\d{4})\*/i),
+    firstMatch(block.text, /\b([0-9A-Za-z/\s\-.]+,\s*[A-Za-z ]+\s+WA\s+\d{4})\b/i)
+  );
+  if (blockAddress && !blockByAddress.has(blockAddress.toLowerCase())) {
+    blockByAddress.set(blockAddress.toLowerCase(), block.text);
+  }
+}
+
+const sourceRecords = jsonRecords.length ? jsonRecords : csvRecords;
+const rows = sourceRecords.map((seed, index) => {
+  const normalized = normalizeUrl(seed.url);
+  const json = pick(seed.url) ? (jsonByUrl.get(normalized) || seed) : seed;
+  const csv = csvByUrl.get(normalized) || {};
+
+  const title = pick(json.title, csv.title);
+  const addressFromTitle = extractAddressFromTitle(title || '');
+  const block = pick(
+    blockByUrl.get(normalized),
+    addressFromTitle ? blockByAddress.get(addressFromTitle.toLowerCase()) : null,
+    ''
+  );
+
+  const bedrooms = pick(
+    normalizeNumeric(json.bedrooms, 0, 12),
+    normalizeNumeric(csv.bedrooms, 0, 12),
+    normalizeNumeric(firstMatch(block, /\b([0-9]{1,2})\s*bed(?:room)?s?\b/i), 0, 12),
+    FALLBACK
+  );
+
+  const bathrooms = pick(
+    normalizeNumeric(json.bathrooms, 0, 8),
+    normalizeNumeric(csv.bathrooms, 0, 8),
+    normalizeNumeric(firstMatch(block, /\b([0-9]{1,2})\s*bath(?:room)?s?\b/i), 0, 8),
+    FALLBACK
+  );
+
+  const parking = pick(
+    normalizeNumeric(json.parking, 0, 10),
+    normalizeNumeric(csv.parking, 0, 10),
+    normalizeNumeric(firstMatch(block, /\b([0-9]{1,2})\s*(?:car|parking|garage)\b/i), 0, 10),
+    firstMatch(block, /\b(parking[^\n.]*)/i),
+    FALLBACK
+  );
+
+  const row = {
+    Id: ensureCell(pick(json.Id, json.id, csv.Id, csv.id, String(index + 1))),
+    url: ensureCell(pick(json.url, csv.url, firstMatch(block, /(https?:\/\/[^\s\]\)]+)/i), FALLBACK)),
+    type: ensureCell(pick(json.type, csv.type, firstMatch(block, /\b(Type|Loại)\s*[:|]\s*([^\n|]+)/i), 'House')),
+    address: ensureCell(
+      pick(
+        json.address,
+        csv.address,
+        addressFromTitle,
+        firstMatch(block, /\*([0-9A-Za-z/\s\-.]+,\s*[A-Za-z ]+\s+WA\s+\d{4})\*/i),
+        firstMatch(block, /\b([0-9A-Za-z/\s\-.]+,\s*[A-Za-z ]+\s+WA\s+\d{4})\b/i),
+        FALLBACK
+      )
+    ),
+    suburb: ensureCell(pick(json.suburb, csv.suburb, firstMatch(block, /\bSuburb\s*[:|]\s*([^\n|]+)/i), FALLBACK)),
+    'distance toCBD': ensureCell(
+      pick(
+        json.distanceToCBD,
+        csv.distanceToCBD,
+        firstMatch(block, /(Perth\s*CBD[^\n]*)/i),
+        firstMatch(block, /(CBD[^\n]*\d+\s*(?:min|phút))/i),
+        FALLBACK
+      )
+    ),
+    distance: ensureCell(
+      pick(
+        json.distance,
+        csv.distance,
+        firstMatch(block, /\b(~?\s*\d+(?:\.\d+)?\s*km)\b/i),
+        firstMatch(block, /(walking distance[^\n.]*)/i),
+        FALLBACK
+      )
+    ),
+    price: ensureCell(pick(json.price, csv.price, firstMatch(block, /(\$\s*\d[\d,]*\s*(?:[–-]\s*\$?\s*\d[\d,]*)?)/i), FALLBACK)),
+    bedrooms,
+    bathrooms,
+    parking,
+    landSize: ensureCell(
+      pick(
+        json.landSize,
+        csv.landSize,
+        firstMatch(block, /\b(\d{2,5}\s*(?:m²|sqm|m2))\b/i),
+        FALLBACK
+      )
+    ),
+    'near train': ensureCell(
+      pick(
+        json.nearTrain,
+        csv.nearTrain,
+        firstMatch(block, /(ga gần nhất[^\n]*)/i),
+        firstMatch(block, /(gần train[^\n.]*)/i),
+        firstMatch(block, /(không gần train[^\n.]*)/i),
+        FALLBACK
+      )
+    ),
+    'rent potental': ensureCell(
+      pick(
+        json.rentPotential,
+        csv.rentPotential,
+        firstMatch(block, /(dễ cho thuê[^\n.]*)/i),
+        firstMatch(block, /(tiềm năng cho thuê[^\n.]*)/i),
+        FALLBACK
+      )
+    ),
+    'rent estimate': ensureCell(
+      pick(
+        json.rentEstimate,
+        csv.rentEstimate,
+        firstMatch(block, /(\$\s*\d{3,4}\s*(?:[–-]\s*\$?\s*\d{3,4})?\s*\/\s*week)/i),
+        firstMatch(block, /(Rent estimate[^\n]*)/i),
+        FALLBACK
+      )
+    ),
+    crime: ensureCell(
+      pick(
+        json.crime,
+        csv.crime,
+        firstMatch(block, /(crime[^\n.]*(?:cao|high|trung bình|medium|thấp|low)[^\n.]*)/i),
+        firstMatch(block, /(an toàn[^\n.]*)/i),
+        FALLBACK
+      )
+    ),
+    advantage: ensureCell(
+      pick(
+        json.advantage,
+        csv.advantage,
+        collectLines(block, /^(✔|\*\s*(?:gần|block|rent|yield))/i, 4),
+        FALLBACK
+      )
+    ),
+    disadvantage: ensureCell(
+      pick(
+        json.disadvantage,
+        csv.disadvantage,
+        collectLines(block, /^(⚠|❗|\*\s*(?:crime|không gần|noisy))/i, 4),
+        FALLBACK
+      )
+    ),
+    spectial: ensureCell(pick(json.spectial, csv.spectial, json.special, csv.special, firstMatch(block, /(NO STRATA FEE|ready built[^\n]*)/i), FALLBACK)),
+    DecisionAndWhy: ensureCell(
+      pick(
+        json.DecisionAndWhy,
+        csv.DecisionAndWhy,
+        firstMatch(block, /(Kết luận[^\n]*)/i),
+        firstMatch(block, /(giá nên mua[^\n]*)/i),
+        firstMatch(block, /(hợp lý|nên mua|không nên mua|deal tốt)/i),
+        FALLBACK
+      )
+    )
+  };
+
+  return row;
+});
+
+function buildUrlCell(row) {
+  const urlValue = pick(row.url, FALLBACK);
+  const link = urlValue === FALLBACK
+    ? escapeHtml(FALLBACK)
+    : `<a href="${escapeHtml(urlValue)}" target="_blank" rel="noopener noreferrer">${escapeHtml(urlValue)}</a>`;
+
+  const normalized = normalizeUrl(urlValue);
+  const json = jsonByUrl.get(normalized) || {};
+  const csv = csvByUrl.get(normalized) || {};
+  const screenshotRel = findScreenshotRelativePath({
+    spectial: row.spectial,
+    special: row.spectial,
+    screenshot: pick(json.screenshot, csv.screenshot)
+  });
+
+  if (!screenshotRel) return link;
+
+  const screenshotAbs = path.join(ROOT, screenshotRel.replace(/\//g, path.sep));
+  const screenshotExists = fs.existsSync(screenshotAbs);
+  if (!screenshotExists) return link;
+
+  return `${link}<br><a href="${escapeHtml(screenshotRel)}" target="_blank" rel="noopener noreferrer">Screenshot</a>`;
+}
+
+const headerMap = HEADER_LABELS[CONFIG.targetLanguage] || HEADER_LABELS.en;
+const headerHtml = CONFIG.columns
+  .map((col) => `<th>${escapeHtml(headerMap[col] || col)}</th>`)
+  .join('');
+
+const bodyRows = rows
+  .map((row) => {
+    const cells = CONFIG.columns.map((col) => {
+      if (col === 'url') {
+        return `<td>${buildUrlCell(row)}</td>`;
+      }
+      return `<td>${escapeHtml(ensureCell(row[col]))}</td>`;
+    });
+    return `<tr>${cells.join('')}</tr>`;
+  })
+  .join('\n');
+
+const html = `<!doctype html>
+<html lang="${escapeHtml(CONFIG.targetLanguage)}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo cáo tổng hợp đa nguồn Perth</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 16px; color: #1f2937; }
+    h1 { margin: 0 0 10px; font-size: 22px; }
+    .meta { margin: 0 0 12px; color: #4b5563; font-size: 13px; }
+    .table-wrap { overflow-x: auto; border: 1px solid #d1d5db; }
+    table { width: 100%; border-collapse: collapse; min-width: 2400px; }
+    th, td { border: 1px solid #e5e7eb; padding: 8px; vertical-align: top; font-size: 13px; line-height: 1.35; }
+    thead th { position: sticky; top: 0; z-index: 2; background: #f3f4f6; }
+    tbody tr:nth-child(even) { background: #f9fafb; }
+    a { color: #1d4ed8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h1>Bảng tổng hợp bất động sản Perth</h1>
+  <p class="meta">Nguồn: ${escapeHtml(CONFIG.dataSources.jsonPath)} | ${escapeHtml(CONFIG.dataSources.csvPath)} | ${escapeHtml(CONFIG.dataSources.textPath)} | ${escapeHtml(CONFIG.dataSources.screenshotDir)}</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>${headerHtml}</tr></thead>
+      <tbody>
+        ${bodyRows}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>`;
+
+fs.writeFileSync(CONFIG.outputPath, html, 'utf8');
+
+const expectedCount = sourceRecords.length;
+const actualCount = rows.length;
+if (actualCount !== expectedCount) {
+  throw new Error(`Row count mismatch: expected ${expectedCount}, got ${actualCount}`);
+}
+
+const emptyTdCount = (html.match(/<td>\s*<\/td>/g) || []).length;
+if (emptyTdCount > 0) {
+  throw new Error(`Validation failed: found ${emptyTdCount} empty <td></td> cells`);
+}
+
+console.log(`Generated report: ${CONFIG.outputPath}`);
+console.log(`Rows validated: ${actualCount}`);
+console.log('Validation passed: no empty table cells.');

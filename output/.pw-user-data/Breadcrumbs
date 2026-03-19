@@ -1,0 +1,67 @@
+0:01:16 Tab1 StartNav87 #renderer-script #auto_subframe
+0:01:16 Tab1 FinishNav87
+0:01:16 Tab1 PageLoad
+0:01:16 Tab1 StartNav88 #renderer-script #auto_subframe
+0:01:16 Tab1 FinishNav88
+0:01:16 Tab1 PageLoad
+0:01:16 Tab1 StartNav89 #renderer-script #auto_subframe
+0:01:16 Tab1 FinishNav89
+0:01:16 Tab1 PageLoad
+0:01:16 Tab1 StartNav90 #renderer-script #auto_subframe
+0:01:16 Tab1 FinishNav90
+0:01:16 Tab1 PageLoad
+0:01:16 Tab1 StartNav91 #renderer-script #auto_subframe
+0:01:16 Tab1 FinishNav91
+0:01:16 Tab1 PageLoad
+0:01:16 Tab1 StartNav92 #renderer-script #auto_subframe
+0:01:16 Tab1 FinishNav92
+0:01:16 Tab1 PageLoad
+0:01:20 Tab1 StartNav93 #typed
+0:01:20 Tab1 RemoveInfobar73
+0:01:20 Tab1 AddInfobar73
+0:01:20 Tab1 FinishNav93
+0:01:21 Tab1 PageLoad
+0:01:21 Tab1 StartNav94 #renderer-script #auto_subframe
+0:01:21 Tab1 FinishNav94
+0:01:21 Tab1 PageLoad
+0:01:26 Tab1 StartNav95 #typed
+0:01:27 Tab1 RemoveInfobar73
+0:01:27 Tab1 AddInfobar73
+0:01:27 Tab1 FinishNav95
+0:01:28 Tab1 PageLoad
+0:01:28 Tab1 StartNav96 #renderer-script #auto_subframe
+0:01:28 Tab1 FinishNav96
+0:01:28 Tab1 PageLoad
+0:01:33 Tab1 StartNav97 #typed
+0:01:33 Tab1 RemoveInfobar73
+0:01:33 Tab1 AddInfobar73
+0:01:33 Tab1 FinishNav97
+0:01:34 Tab1 PageLoad
+0:01:34 Tab1 StartNav98 #renderer-script #auto_subframe
+0:01:34 Tab1 FinishNav98
+0:01:34 Tab1 PageLoad
+0:01:39 Tab1 StartNav99 #typed
+0:01:39 Tab1 RemoveInfobar73
+0:01:39 Tab1 AddInfobar73
+0:01:39 Tab1 FinishNav99
+0:01:40 Tab1 PageLoad
+0:01:40 Tab1 StartNav100 #renderer-script #auto_subframe
+0:01:40 Tab1 FinishNav100
+0:01:40 Tab1 PageLoad
+0:01:45 Tab1 StartNav101 #typed
+0:01:46 Tab1 RemoveInfobar73
+0:01:46 Tab1 AddInfobar73
+0:01:46 Tab1 FinishNav101
+0:01:46 Tab1 PageLoad
+0:01:46 Tab1 StartNav102 #renderer-script #auto_subframe
+0:01:46 Tab1 FinishNav102
+0:01:46 Tab1 PageLoad
+0:01:51 Tab1 StartNav103 #typed
+0:01:52 Tab1 RemoveInfobar73
+0:01:52 Tab1 AddInfobar73
+0:01:52 Tab1 FinishNav103
+0:01:52 Tab1 PageLoad
+0:01:52 Tab1 StartNav104 #renderer-script #auto_subframe
+0:01:52 Tab1 FinishNav104
+0:01:52 Tab1 PageLoad
+0:01:55 Microsoft.Shutdown.ExitIgnoreUnloadHandlers

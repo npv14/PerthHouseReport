@@ -1,0 +1,6 @@
+2026/03/14-13:37:25.523 5c2c Reusing MANIFEST C:\Projects\PerthHouses\output\.pw-user-data\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/03/14-13:37:25.524 5c2c Recovering log #19
+2026/03/14-13:37:25.525 5c2c Reusing old log C:\Projects\PerthHouses\output\.pw-user-data\Default\EdgeCoupons/coupons_data.db/000019.log 
+2026/03/14-13:37:25.555 31a4 Level-0 table #24: started
+2026/03/14-13:37:25.558 31a4 Level-0 table #24: 681795 bytes OK
+2026/03/14-13:37:25.560 31a4 Delete type=0 #19
