@@ -1,4 +1,5 @@
 node_modules/
+output/.pw-user-data/
 output/full_search_progress.txt
 output/full_search_results.txt
 npm-debug.log*
